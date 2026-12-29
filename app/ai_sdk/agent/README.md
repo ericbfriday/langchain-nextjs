@@ -18,13 +18,13 @@ and [here for the client file](./page.tsx).
 First, install the necessary LangChain & AI SDK packages:
 
 ```bash
-npm install langchain @langchain/core @langchain/community ai
+npm install @langchain/classic @langchain/core @langchain/openai @langchain/tavily @ai-sdk/rsc ai
 ```
 
-In this demo we'll be using the `TavilySearchResults` tool, which requires an API key. You can get one [here](https://app.tavily.com/), or you can swap it out for another tool of your choice, like
+In this demo we'll be using the `TavilySearch` tool, which requires an API key. You can get one [here](https://app.tavily.com/), or you can swap it out for another tool of your choice, like
 [`WikipediaQueryRun`](https://js.langchain.com/v0.2/docs/integrations/tools/wikipedia) which doesn't require an API key.
 
-If you choose to use `TavilySearchResults`, set your API key like so:
+If you choose to use `TavilySearch`, set your API key like so:
 
 ```bash
 export TAVILY_API_KEY=your_api_key
@@ -39,10 +39,13 @@ The first step is to create a new RSC file, and add the imports which we'll use 
 
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { TavilySearchResults } from "@langchain/community/tools/tavily_search";
-import { AgentExecutor, createToolCallingAgent } from "langchain/agents";
-import { pull } from "langchain/hub";
-import { createStreamableValue } from "ai/rsc";
+import { tool } from "@langchain/core/tools";
+import { TavilySearch } from "@langchain/tavily";
+import {
+  AgentExecutor,
+  createToolCallingAgent,
+} from "@langchain/classic/agents";
+import { createStreamableValue } from "@ai-sdk/rsc";
 ```
 
 Next, we'll define a `runAgent` function. This function takes in a single input of `string`, and contains all the logic for our agent and streaming data back to the client:
@@ -74,11 +77,22 @@ Next, lets define our async function inside which contains the agent logic:
 
 ```typescript action.ts
   (async () => {
-    const tools = [new TavilySearchResults({ maxResults: 1 })];
+    const search = new TavilySearch({ maxResults: 1 });
+    // AgentExecutor only accepts text from tools, and TavilySearch returns an object.
+    const tools = [
+      tool(async (query) => JSON.stringify(await search.invoke(query)), {
+        name: search.name,
+        description: search.description,
+        schema: search.schema,
+      }),
+    ];
 
-    const prompt = await pull<ChatPromptTemplate>(
-      "hwchase17/openai-tools-agent",
-    );
+    const prompt = ChatPromptTemplate.fromMessages([
+      ["system", "You are a helpful assistant"],
+      ["placeholder", "{chat_history}"],
+      ["human", "{input}"],
+      ["placeholder", "{agent_scratchpad}"],
+    ]);
 
     const agent = createToolCallingAgent({
       llm,
@@ -94,7 +108,7 @@ Next, lets define our async function inside which contains the agent logic:
 
 Here you can see we're doing a few things:
 
-The first is we're defining our list of tools (in this case we're only using a single tool) and pulling in our prompt from the LangChain prompt hub.
+The first is we're defining our list of tools (in this case we're only using a single tool) and our prompt.
 
 After that, we're passing our LLM, tools and prompt to the `createToolCallingAgent` function, which will construct and return a runnable agent.
 This is then passed into the `AgentExecutor` class, which will handle the execution & streaming of our agent.
@@ -132,7 +146,7 @@ First, add the necessary imports:
 "use client";
 
 import { useState } from "react";
-import { readStreamableValue } from "ai/rsc";
+import { readStreamableValue } from "@ai-sdk/rsc";
 import { runAgent } from "./action";
 ```
 

@@ -17,7 +17,7 @@ and [here for the client file](./page.tsx).
 First, install the necessary LangChain & AI SDK packages:
 
 ```bash
-npm install @langchain/openai @langchain/core ai zod zod-to-json-schema
+npm install @langchain/openai @langchain/core @ai-sdk/rsc ai zod
 ```
 
 Next, we'll create our server file.
@@ -30,9 +30,8 @@ Start by adding the necessary imports & the `"use server"` directive:
 
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createStreamableValue } from "ai/rsc";
+import { createStreamableValue } from "@ai-sdk/rsc";
 import { z } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
 import { JsonOutputKeyToolsParser } from "@langchain/core/output_parsers/openai_tools";
 ```
 
@@ -85,14 +84,14 @@ After defining our chat model, we'll define our runnable chain using LCEL.
 We start binding our `weather` tool we defined earlier to the model:
 
 ```typescript
-const modelWithTools = llm.bind({
+const modelWithTools = llm.withConfig({
   tools: [
     {
       type: "function" as const,
       function: {
         name: "get_weather",
         description: Weather.description,
-        parameters: zodToJsonSchema(Weather),
+        parameters: z.toJSONSchema(Weather),
       },
     },
   ],

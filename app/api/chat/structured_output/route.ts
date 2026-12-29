@@ -48,8 +48,9 @@ export async function POST(req: NextRequest) {
         entity: z.string().describe("The entity mentioned in the input"),
         word_count: z.number().describe("The number of words in the input"),
         chat_response: z.string().describe("A response to the human's input"),
+        // OpenAI's strict mode needs every field to be required, so use null for "none"
         final_punctuation: z
-          .optional(z.string())
+          .nullable(z.string())
           .describe("The final punctuation mark in the input, if any."),
       })
       .describe("Should always be used to properly format output");

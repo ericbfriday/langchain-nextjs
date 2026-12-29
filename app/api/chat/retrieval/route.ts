@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Message as VercelChatMessage, StreamingTextResponse } from "ai";
+import type { Message as VercelChatMessage } from "@/utils/messages";
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -160,8 +160,9 @@ export async function POST(req: NextRequest) {
       ),
     ).toString("base64");
 
-    return new StreamingTextResponse(stream, {
+    return new Response(stream, {
       headers: {
+        "Content-Type": "text/plain; charset=utf-8",
         "x-message-index": (previousMessages.length + 1).toString(),
         "x-sources": serializedSources,
       },
