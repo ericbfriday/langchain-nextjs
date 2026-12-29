@@ -24,7 +24,7 @@ export async function runAgent(input: string) {
         schema: search.schema,
       }),
     ];
-    // Same content as the public "hwchase17/openai-tools-agent" hub prompt.
+    // Replaces the public "hwchase17/openai-tools-agent" hub prompt, following the example in the LangChain docs.
     // LangSmith no longer pulls public prompts by default, as they are untrusted.
     const prompt = ChatPromptTemplate.fromMessages([
       ["system", "You are a helpful assistant"],
