@@ -2,10 +2,9 @@
 
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { createStreamableValue } from "ai/rsc";
+import { createStreamableValue } from "@ai-sdk/rsc";
 import { z } from "zod";
 import { Runnable } from "@langchain/core/runnables";
-import { zodToJsonSchema } from "zod-to-json-schema";
 import { JsonOutputKeyToolsParser } from "@langchain/core/output_parsers/openai_tools";
 
 const Weather = z
@@ -51,14 +50,14 @@ export async function executeTool(
     } else {
       chain = prompt
         .pipe(
-          llm.bind({
+          llm.withConfig({
             tools: [
               {
                 type: "function" as const,
                 function: {
                   name: "get_weather",
                   description: Weather.description,
-                  parameters: zodToJsonSchema(Weather),
+                  parameters: z.toJSONSchema(Weather),
                 },
               },
             ],

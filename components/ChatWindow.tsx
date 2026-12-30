@@ -1,7 +1,7 @@
 "use client";
 
-import { type Message } from "ai";
-import { useChat } from "ai/react";
+import { TextStreamChatTransport } from "ai";
+import { useChat } from "@ai-sdk/react";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from "./ui/dialog";
 import { cn } from "@/utils/cn";
+import { fromUIMessage, toUIMessage, type Message } from "@/utils/messages";
 
 function ChatMessages(props: {
   messages: Message[];
@@ -183,53 +184,81 @@ export function ChatWindow(props: {
     Record<string, any>
   >({});
 
-  const chat = useChat({
-    api: props.endpoint,
-    onResponse(response) {
-      const sourcesHeader = response.headers.get("x-sources");
-      const sources = sourcesHeader
-        ? JSON.parse(Buffer.from(sourcesHeader, "base64").toString("utf8"))
-        : [];
+  const [input, setInput] = useState("");
 
-      const messageIndexHeader = response.headers.get("x-message-index");
-      if (sources.length && messageIndexHeader !== null) {
-        setSourcesForMessages({
-          ...sourcesForMessages,
-          [messageIndexHeader]: sources,
-        });
-      }
-    },
-    streamMode: "text",
-    onError: (e) =>
+  const chat = useChat({
+    transport: new TextStreamChatTransport({
+      api: props.endpoint,
+      prepareSendMessagesRequest: ({ messages }) => ({
+        body: {
+          messages: messages.map(fromUIMessage).map(({ role, content }) => ({
+            role,
+            content,
+          })),
+        },
+      }),
+      fetch: async (url, init) => {
+        const response = await fetch(url, init);
+        const sourcesHeader = response.headers.get("x-sources");
+        const sources = sourcesHeader
+          ? JSON.parse(Buffer.from(sourcesHeader, "base64").toString("utf8"))
+          : [];
+
+        const messageIndexHeader = response.headers.get("x-message-index");
+        if (sources.length && messageIndexHeader !== null) {
+          setSourcesForMessages((prev) => ({
+            ...prev,
+            [messageIndexHeader]: sources,
+          }));
+        }
+        return response;
+      },
+    }),
+    onError: (e) => {
+      // Drop the failed message so that it isn't sent again with the next one
+      chat.setMessages((prev) =>
+        prev.slice(
+          0,
+          prev.findLastIndex((message) => message.role === "user"),
+        ),
+      );
       toast.error(`Error while processing your request`, {
         description: e.message,
-      }),
+      });
+    },
   });
+
+  const messages = chat.messages.map(fromUIMessage);
+  const isLoading = chat.status === "submitted" || chat.status === "streaming";
 
   async function sendMessage(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (chat.isLoading || intermediateStepsLoading) return;
+    if (isLoading || intermediateStepsLoading) return;
 
     if (!showIntermediateSteps) {
-      chat.handleSubmit(e);
+      if (!input) return;
+      chat.sendMessage({ text: input });
+      setInput("");
       return;
     }
 
     // Some extra work to show intermediate steps properly
     setIntermediateStepsLoading(true);
 
-    chat.setInput("");
-    const messagesWithUserReply = chat.messages.concat({
-      id: chat.messages.length.toString(),
-      content: chat.input,
-      role: "user",
-    });
+    setInput("");
+    const messagesWithUserReply = chat.messages.concat(
+      toUIMessage({
+        id: chat.messages.length.toString(),
+        content: input,
+        role: "user",
+      }),
+    );
     chat.setMessages(messagesWithUserReply);
 
     const response = await fetch(props.endpoint, {
       method: "POST",
       body: JSON.stringify({
-        messages: messagesWithUserReply,
+        messages: messagesWithUserReply.map(fromUIMessage),
         show_intermediate_steps: true,
       }),
     });
@@ -272,7 +301,7 @@ export function ChatWindow(props: {
     }
     const newMessages = messagesWithUserReply;
     for (const message of intermediateStepMessages) {
-      newMessages.push(message);
+      newMessages.push(toUIMessage(message));
       chat.setMessages([...newMessages]);
       await new Promise((resolve) =>
         setTimeout(resolve, 1000 + Math.random() * 1000),
@@ -281,11 +310,11 @@ export function ChatWindow(props: {
 
     chat.setMessages([
       ...newMessages,
-      {
+      toUIMessage({
         id: newMessages.length.toString(),
         content: responseMessages[responseMessages.length - 1].content,
         role: "assistant",
-      },
+      }),
     ]);
   }
 
@@ -297,7 +326,7 @@ export function ChatWindow(props: {
         ) : (
           <ChatMessages
             aiEmoji={props.emoji}
-            messages={chat.messages}
+            messages={messages}
             emptyStateComponent={props.emptyStateComponent}
             sourcesForMessages={sourcesForMessages}
           />
@@ -305,10 +334,10 @@ export function ChatWindow(props: {
       }
       footer={
         <ChatInput
-          value={chat.input}
-          onChange={chat.handleInputChange}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
           onSubmit={sendMessage}
-          loading={chat.isLoading || intermediateStepsLoading}
+          loading={isLoading || intermediateStepsLoading}
           placeholder={props.placeholder ?? "What's it like to be a pirate?"}
         >
           {props.showIngestForm && (
@@ -341,7 +370,7 @@ export function ChatWindow(props: {
                 id="show_intermediate_steps"
                 name="show_intermediate_steps"
                 checked={showIntermediateSteps}
-                disabled={chat.isLoading || intermediateStepsLoading}
+                disabled={isLoading || intermediateStepsLoading}
                 onCheckedChange={(e) => setShowIntermediateSteps(!!e)}
               />
               <label htmlFor="show_intermediate_steps" className="text-sm">

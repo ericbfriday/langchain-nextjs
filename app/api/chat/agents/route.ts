@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Message as VercelChatMessage, StreamingTextResponse } from "ai";
+import type { Message as VercelChatMessage } from "@/utils/messages";
 
 import { createReactAgent } from "@langchain/langgraph/prebuilt";
 import { ChatOpenAI } from "@langchain/openai";
@@ -118,7 +118,9 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return new StreamingTextResponse(transformStream);
+      return new Response(transformStream, {
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
     } else {
       /**
        * We could also pick intermediate steps out from `streamEvents` chunks, but

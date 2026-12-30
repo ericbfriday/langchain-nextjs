@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Message as VercelChatMessage, StreamingTextResponse } from "ai";
+import type { Message as VercelChatMessage } from "@/utils/messages";
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -12,7 +12,7 @@ import {
   SystemMessage,
 } from "@langchain/core/messages";
 import { ChatOpenAI, OpenAIEmbeddings } from "@langchain/openai";
-import { createRetrieverTool } from "langchain/tools/retriever";
+import { createRetrieverTool } from "@langchain/classic/tools/retriever";
 import { createReactAgent } from "@langchain/langgraph/prebuilt";
 
 export const runtime = "edge";
@@ -143,7 +143,9 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return new StreamingTextResponse(transformStream);
+      return new Response(transformStream, {
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
     } else {
       /**
        * We could also pick intermediate steps out from `streamEvents` chunks, but

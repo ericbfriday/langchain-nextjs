@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Message } from "ai/react";
+import type { Message } from "@/utils/messages";
 import { cn } from "@/utils/cn";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
